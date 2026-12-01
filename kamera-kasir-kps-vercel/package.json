@@ -1,0 +1,9 @@
+{
+  "name": "kamera-kasir-kps-sampah",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web App Kamera Kasir KPS Sampah SPBU (1 Struk Pertamina = Banyak Bon Pemda) dengan Gemini Vision OCR & Export Excel 4-Tab",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

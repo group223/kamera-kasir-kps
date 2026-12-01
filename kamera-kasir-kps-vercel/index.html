@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Kamera Kasir KPS Sampah SPBU</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, select, textarea {
+      user-select: text;
+      font-size: 16px !important; /* Anti auto-zoom iOS Safari */
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .safe-top {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+    @keyframes scanline {
+      0% { top: 8%; opacity: 0.2; }
+      50% { top: 88%; opacity: 0.9; }
+      100% { top: 8%; opacity: 0.2; }
+    }
+    .scan-bar {
+      animation: scanline 2.4s ease-in-out infinite;
+    }
+    /* Custom scrollbar for inner lists */
+    .scroll-area::-webkit-scrollbar {
+      width: 4px;
+    }
+    .scroll-area::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between bg-[#090d16]">
+
+  <!-- TOP COMPACT BAR (48px) -->
+  <header class="safe-top shrink-0 bg-[#0f172a] border-b border-slate-800 px-3 h-12 flex items-center justify-between z-30">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+      <h1 class="text-sm font-bold tracking-tight truncate">KPS Kasir</h1>
+      <span id="aiStatusBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
+        CEK AI...
+      </span>
+    </div>
+
+    <button onclick="openSettings()" class="flex items-center gap-1.5 bg-slate-800 active:bg-slate-700 border border-slate-700 rounded-full px-2.5 py-1 text-[11px] font-medium text-slate-200 shrink-0">
+      <span id="headerPriceText">Dex 24.200 | Ptx 16.300</span>
+      <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    </button>
+  </header>
+
+  <!-- ALERT / TOAST BANNER -->
+  <div id="toastBanner" class="hidden fixed top-14 left-3 right-3 z-50 rounded-xl px-3.5 py-2.5 text-xs font-semibold shadow-2xl border flex items-center justify-between gap-2 transition-all">
+    <span id="toastText">Pesan status</span>
+    <button onclick="hideToast()" class="text-white/70 hover:text-white px-1">✕</button>
+  </div>
+
+  <!-- MAIN CONTENT VIEWPORT -->
+  <main class="flex-1 relative overflow-hidden flex flex-col">
+
+    <!-- ==================== TAB 1: KAMERA KASIR ==================== -->
+    <section id="view-kamera" class="flex-1 flex flex-col justify-between p-2.5 gap-2 overflow-hidden">
+
+      <!-- Active Cart Status Strip -->
+      <div class="shrink-0 bg-slate-900/95 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span id="sessionStrukId" class="text-xs font-extrabold text-emerald-400">STRUK #003</span>
+            <span id="sessionFuelLock" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">BELUM KUNCI BBM</span>
+          </div>
+          <p id="sessionSummary" class="text-[11px] text-slate-400 mt-0.5">0 Bon • 0 Liter • Rp 0</p>
+        </div>
+
+        <button id="btnSwitchStage" onclick="toggleStage()" class="px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 active:bg-emerald-500 text-white shadow">
+          Tutup Struk →
+        </button>
+      </div>
+
+      <!-- STAGE 1: JEPRET BANYAK BON PEMDA -->
+      <div id="stage1-panel" class="flex-1 flex flex-col justify-between gap-2 min-h-0">
+
+        <!-- Color / Voucher Type Selector Pills -->
+        <div class="shrink-0 grid grid-cols-4 gap-1.5">
+          <button onclick="setSelectedColor('AUTO')" id="pill-AUTO" class="color-pill py-1.5 px-1 rounded-lg text-[11px] font-bold border border-sky-400 bg-sky-500/20 text-sky-200 text-center">
+            Auto-AI
+          </button>
+          <button onclick="setSelectedColor('KUNING')" id="pill-KUNING" class="color-pill py-1.5 px-1 rounded-lg text-[11px] font-bold border border-slate-700 bg-slate-900 text-amber-300 text-center">
+            Kuning 15L
+          </button>
+          <button onclick="setSelectedColor('MERAH')" id="pill-MERAH" class="color-pill py-1.5 px-1 rounded-lg text-[11px] font-bold border border-slate-700 bg-slate-900 text-rose-300 text-center">
+            Merah 10L
+          </button>
+          <button onclick="setSelectedColor('PUTIH')" id="pill-PUTIH" class="color-pill py-1.5 px-1 rounded-lg text-[11px] font-bold border border-slate-700 bg-slate-900 text-slate-200 text-center">
+            Putih 10L
+          </button>
+        </div>
+
+        <!-- Camera Viewfinder -->
+        <div class="relative flex-1 rounded-2xl overflow-hidden bg-black border-2 border-amber-400/70 flex items-center justify-center min-h-[160px]">
+          <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <canvas id="captureCanvas" class="hidden"></canvas>
+
+          <!-- Fallback if camera permission blocked -->
+          <div id="cameraFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 p-4 text-center">
+            <p class="text-xs text-slate-300 mb-2">Kamera belum aktif atau izin ditolak browser.</p>
+            <button onclick="startCamera()" class="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">
+              Aktifkan Kamera HP
+            </button>
+          </div>
+
+          <!-- Viewfinder Overlay Guides -->
+          <div class="pointer-events-none absolute inset-3 border-2 border-dashed border-amber-400/80 rounded-xl flex flex-col justify-between p-2.5">
+            <div class="flex items-center justify-between">
+              <span id="bonStepBadge" class="bg-amber-400 text-slate-950 text-[11px] font-black px-2 py-0.5 rounded">
+                TAHAP 1: BON PEMDA KE-1
+              </span>
+              <span class="bg-black/70 text-amber-200 text-[10px] font-mono px-2 py-0.5 rounded border border-amber-400/40">
+                NO. BON 6-DIGIT
+              </span>
+            </div>
+
+            <div class="scan-bar absolute left-3 right-3 h-0.5 bg-amber-400/80 shadow-[0_0_8px_#fbbf24]"></div>
+
+            <div class="flex items-center justify-between text-[10px] text-white/90 bg-black/60 px-2 py-1 rounded">
+              <span>Posisikan No. Bon & Warna Kertas jelas</span>
+              <span id="ocrLoader" class="hidden text-emerald-400 font-bold animate-pulse">MEMBACA AI...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thumb-Zone Shutter Controls -->
+        <div class="shrink-0 flex items-center justify-between gap-2 px-1 pt-0.5">
+          <!-- Left: Quick Menu / Manual / Sim -->
+          <div class="relative">
+            <button onclick="toggleSimMenu()" class="w-16 h-12 rounded-xl bg-slate-800 active:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center text-[10px] font-bold text-slate-200">
+              <span>Manual /</span>
+              <span class="text-sky-400">Simulasi</span>
+            </button>
+
+            <div id="simPopover" class="hidden absolute bottom-14 left-0 w-56 bg-slate-900 border border-slate-700 rounded-xl p-2 shadow-2xl z-40 space-y-1.5">
+              <p class="text-[10px] font-bold text-slate-400 px-1">INPUT CEPAT / UJI COBA</p>
+              <div class="flex gap-1">
+                <input id="manualBonInput" type="text" inputmode="numeric" maxlength="6" placeholder="6 digit (001456)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white" />
+                <button onclick="submitManualBon()" class="px-2.5 py-1.5 bg-emerald-600 rounded-lg text-xs font-bold text-white shrink-0">OK</button>
+              </div>
+              <button onclick="simulateBonScan(false)" class="w-full text-left px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300">
+                ⚡ Simulasi Scan Bon Valid
+              </button>
+              <button onclick="simulateBonScan(true)" class="w-full text-left px-2.5 py-2 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-800/60 text-xs font-semibold text-rose-300">
+                🚫 Tes Blokir Bon Dobel (001451)
+              </button>
+            </div>
+          </div>
+
+          <!-- Center: 76px Shutter Button -->
+          <button id="btnSnapBon" onclick="snapBonPemda()" class="w-[74px] h-[74px] rounded-full bg-amber-400 active:scale-95 transition-transform border-4 border-slate-900 ring-2 ring-amber-400 flex flex-col items-center justify-center text-slate-950 shadow-lg shadow-amber-500/20">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <circle cx="12" cy="13" r="3" stroke-width="2.2" />
+            </svg>
+            <span class="text-[9px] font-black leading-none mt-0.5">JEPRET BON</span>
+          </button>
+
+          <!-- Right: +1 Sequential Book Shortcut -->
+          <button onclick="addNextSequentialBon()" class="w-16 h-12 rounded-xl bg-slate-800 active:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center text-[10px] font-bold text-emerald-300">
+            <span>+1 Urut</span>
+            <span id="nextSeqLabel" class="font-mono text-[11px] text-white">001456</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- STAGE 2: JEPRET 1 STRUK PERTAMINA & KUNCI NOPOL -->
+      <div id="stage2-panel" class="hidden flex-1 flex flex-col justify-between gap-2 min-h-0">
+
+        <!-- Smart Numpad 4-Digit & Master Vehicle Chips -->
+        <div class="shrink-0 bg-slate-900 border border-slate-800 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex-1">
+              <label class="block text-[10px] font-bold text-slate-400 uppercase">Ketik 4 Angka Plat DA</label>
+              <input id="nopol4DigitInput" type="text" inputmode="numeric" maxlength="4" oninput="handleNopol4Digit(this.value)" placeholder="Contoh: 8142" class="mt-0.5 w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono font-bold text-white" />
+            </div>
+            <div class="w-28">
+              <label class="block text-[10px] font-bold text-slate-400 uppercase">Liter Struk</label>
+              <input id="literStrukInput" type="number" step="0.1" inputmode="decimal" class="mt-0.5 w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono font-bold text-emerald-400" />
+            </div>
+          </div>
+
+          <!-- Selected Plate Display & Master Chips -->
+          <div class="flex items-center justify-between text-xs bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-800">
+            <span class="text-slate-400">Nopol Aktif:</span>
+            <span id="activeNopolDisplay" class="font-mono font-black text-emerald-400">DA 8142 PH • Truk Sampah</span>
+          </div>
+
+          <div id="masterNopolChips" class="flex gap-1.5 overflow-x-auto pb-0.5"></div>
+        </div>
+
+        <!-- Camera Preview for Struk Pertamina -->
+        <div class="relative flex-1 rounded-2xl overflow-hidden bg-black border-2 border-emerald-500/80 flex items-center justify-center min-h-[120px]">
+          <video id="cameraVideoStruk" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <div class="pointer-events-none absolute inset-3 border-2 border-dashed border-emerald-400/80 rounded-xl flex flex-col justify-between p-2">
+            <span class="self-start bg-emerald-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded">
+              TAHAP 2: 1 STRUK PERTAMINA
+            </span>
+            <span id="strukOcrLoader" class="hidden self-center bg-black/80 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full animate-pulse">
+              MEMBACA PLAT & LITER STRUK...
+            </span>
+            <span class="bg-black/60 text-white text-[10px] px-2 py-0.5 rounded">
+              Foto struk untuk mengunci Nopol ke semua bon
+            </span>
+          </div>
+        </div>
+
+        <!-- Stage 2 Shutter Row -->
+        <div class="shrink-0 flex items-center justify-between gap-2 px-1">
+          <button onclick="toggleStage()" class="w-16 h-12 rounded-xl bg-slate-800 active:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-300">
+            ← Tambah Bon
+          </button>
+
+          <button id="btnSnapStruk" onclick="snapStrukPertamina()" class="w-[74px] h-[74px] rounded-full bg-emerald-500 active:scale-95 transition-transform border-4 border-slate-900 ring-2 ring-emerald-400 flex flex-col items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+            </svg>
+            <span class="text-[8.5px] font-black leading-tight text-center mt-0.5">SIMPAN STRUK</span>
+          </button>
+
+          <button onclick="finalizeStrukSession(null)" class="w-16 h-12 rounded-xl bg-slate-800 active:bg-slate-700 border border-slate-700 text-[10px] font-bold text-emerald-300 leading-tight">
+            Simpan Tanpa Foto
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: KERANJANG BON AKTIF ==================== -->
+    <section id="view-keranjang" class="hidden flex-1 flex flex-col p-3 gap-2.5 overflow-hidden">
+      <div class="shrink-0 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-white">Keranjang Bon Sesi Ini</h2>
+          <p id="cartHeaderSub" class="text-xs text-slate-400">0 lembar bon menunggu Struk Pertamina</p>
+        </div>
+        <button onclick="clearCurrentCart()" class="text-xs font-semibold text-rose-400 px-2.5 py-1.5 rounded-lg bg-rose-950/40 border border-rose-800/40">
+          Kosongkan
+        </button>
+      </div>
+
+      <div id="cartListContainer" class="flex-1 overflow-y-auto scroll-area space-y-2 pr-0.5"></div>
+
+      <div class="shrink-0 pt-1">
+        <button onclick="goToStage2()" class="w-full py-3 rounded-xl bg-emerald-600 active:bg-emerald-500 text-white font-bold text-sm shadow-lg">
+          Lanjut Foto 1 Struk Pertamina →
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: REKAP KELOMPOK EXCEL ==================== -->
+    <section id="view-rekap" class="hidden flex-1 flex flex-col p-3 gap-2.5 overflow-hidden">
+      <div class="shrink-0 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-white">Rekap Kelompok Excel</h2>
+          <p id="rekapSummarySub" class="text-[11px] text-slate-400">0 Struk • 0 Bon • Rp 0</p>
+        </div>
+        <button onclick="exportMultiSheetExcel()" class="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Excel (.xls)</span>
+        </button>
+      </div>
+
+      <!-- 4 Sub-tabs matching Excel Worksheets -->
+      <div class="shrink-0 grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <button onclick="setExcelTab('grup')" id="xtab-grup" class="excel-tab py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-emerald-400">Grup Struk</button>
+        <button onclick="setExcelTab('truk')" id="xtab-truk" class="excel-tab py-1.5 rounded-lg text-[11px] font-bold text-slate-400">Truk Sampah</button>
+        <button onclick="setExcelTab('pickup')" id="xtab-pickup" class="excel-tab py-1.5 rounded-lg text-[11px] font-bold text-slate-400">Pick Up</button>
+        <button onclick="setExcelTab('total')" id="xtab-total" class="excel-tab py-1.5 rounded-lg text-[11px] font-bold text-slate-400">Total</button>
+      </div>
+
+      <div id="excelPreviewContainer" class="flex-1 overflow-y-auto scroll-area space-y-2 pr-0.5"></div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM THUMB NAVIGATION BAR (58px + Safe Area) -->
+  <nav class="safe-bottom shrink-0 bg-[#0f172a] border-t border-slate-800 grid grid-cols-3 h-[60px] z-30">
+    <button onclick="switchMainTab('kamera')" id="nav-kamera" class="flex flex-col items-center justify-center gap-0.5 text-amber-400 font-bold">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+        <circle cx="12" cy="13" r="3" stroke-width="2" />
+      </svg>
+      <span class="text-[11px]">Kamera</span>
+    </button>
+
+    <button onclick="switchMainTab('keranjang')" id="nav-keranjang" class="relative flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold">
+      <div class="relative">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        <span id="badgeCartCount" class="absolute -top-1.5 -right-2.5 bg-amber-400 text-slate-950 text-[10px] font-black px-1.5 rounded-full">0</span>
+      </div>
+      <span class="text-[11px]">Keranjang</span>
+    </button>
+
+    <button onclick="switchMainTab('rekap')" id="nav-rekap" class="relative flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold">
+      <div class="relative">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span id="badgeStrukCount" class="absolute -top-1.5 -right-2.5 bg-emerald-500 text-slate-950 text-[10px] font-black px-1.5 rounded-full">2</span>
+      </div>
+      <span class="text-[11px]">Rekap Excel</span>
+    </button>
+  </nav>
+
+  <!-- BOTTOM SHEET SETTINGS DRAWER -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end">
+    <div class="w-full max-h-[88dvh] bg-slate-900 border-t border-slate-700 rounded-t-3xl p-4 overflow-y-auto scroll-area space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Pengaturan Harga, AI & Sheets</h3>
+        <button onclick="closeSettings()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <!-- Fuel Prices -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs font-semibold text-amber-300 mb-1">Harga Dexlite (Rp/L)</label>
+          <input id="inputDexPrice" type="number" inputmode="numeric" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-sky-300 mb-1">Harga Pertamax (Rp/L)</label>
+          <input id="inputPtxPrice" type="number" inputmode="numeric" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+        </div>
+      </div>
+
+      <!-- Optional Client Gemini API Key Override -->
+      <div>
+        <label class="block text-xs font-semibold text-emerald-300 mb-1">
+          Gemini API Key (Opsional jika belum dipasang di Vercel)
+        </label>
+        <input id="inputClientApiKey" type="password" placeholder="AIzaSy... (Kosongkan jika sudah diset di Vercel)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        <p class="text-[11px] text-slate-400 mt-1">
+          Jika <code class="text-emerald-300">GEMINI_API_KEY</code> sudah dipasang di Vercel Environment Variables, operator tidak perlu mengisi kolom ini.
+        </p>
+      </div>
+
+      <!-- Optional Google Apps Script Webhook URL -->
+      <div>
+        <label class="block text-xs font-semibold text-purple-300 mb-1">
+          URL Google Apps Script (Opsional Auto-Sync Sheets)
+        </label>
+        <input id="inputGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+      </div>
+
+      <!-- Sound Toggle & Reset -->
+      <div class="flex items-center justify-between bg-slate-950 p-3 rounded-xl border border-slate-800">
+        <span class="text-xs font-semibold text-slate-200">Suara Mesin Kasir ("Bip")</span>
+        <input id="toggleSound" type="checkbox" checked class="w-5 h-5 accent-emerald-500" />
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="resetAllData()" class="flex-1 py-3 rounded-xl bg-rose-950/70 border border-rose-800 text-rose-300 text-xs font-bold">
+          Reset Data Demo
+        </button>
+        <button onclick="saveSettings()" class="flex-[2] py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold">
+          Simpan Pengaturan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== MASTER DATA KENDARAAN KPS BANJARMASIN ====================
+    const MASTER_KENDARAAN = [
+      { nopol: 'DA 8142 PH', digits: '8142', armada: 'Truk Sampah', produk: 'DEXLITE' },
+      { nopol: 'DA 8219 PJ', digits: '8219', armada: 'Truk Sampah', produk: 'DEXLITE' },
+      { nopol: 'DA 8054 PK', digits: '8054', armada: 'Truk Sampah', produk: 'DEXLITE' },
+      { nopol: 'DA 8371 PM', digits: '8371', armada: 'Truk Sampah', produk: 'DEXLITE' },
+      { nopol: 'DA 9103 PA', digits: '9103', armada: 'Pick Up', produk: 'PERTAMAX' },
+      { nopol: 'DA 9247 PB', digits: '9247', armada: 'Pick Up', produk: 'PERTAMAX' },
+      { nopol: 'DA 9318 PC', digits: '9318', armada: 'Pick Up', produk: 'PERTAMAX' }
+    ];
+
+    const WARNA_RULES = {
+      KUNING: { liter: 15, produk: 'DEXLITE', armada: 'Truk Sampah', badge: 'bg-amber-400/20 text-amber-300 border-amber-400/40' },
+      MERAH:  { liter: 10, produk: 'PERTAMAX', armada: 'Pick Up', badge: 'bg-rose-400/20 text-rose-300 border-rose-400/40' },
+      PUTIH:  { liter: 10, produk: 'PERTAMAX', armada: 'Pick Up', badge: 'bg-slate-200/20 text-slate-200 border-slate-400/40' }
+    };
+
+    // ==================== APPLICATION STATE ====================
+    let state = {
+      prices: { DEXLITE: 24200, PERTAMAX: 16300 },
+      soundEnabled: true,
+      clientApiKey: '',
+      gasUrl: '',
+      serverAiReady: false,
+      selectedColor: 'AUTO',
+      stage: 1,
+      activeCart: [],
+      selectedNopol: MASTER_KENDARAAN[0],
+      lastSeqNumber: 1455,
+      completedStruks: [
+        {
+          id: 'STRUK #001',
+          tanggal: '30/11/2026',
+          waktu: '08:15',
+          nopol: 'DA 8142 PH',
+          armada: 'Truk Sampah',
+          produk: 'DEXLITE',
+          hargaPerLiter: 24200,
+          literStruk: 45,
+          totalLiterBon: 45,
+          selisih: 0,
+          totalRupiah: 1089000,
+          bons: [
+            { noBon: '001451', warna: 'KUNING', liter: 15, armada: 'Truk Sampah', produk: 'DEXLITE', harga: 24200, rupiah: 363000 },
+            { noBon: '001452', warna: 'KUNING', liter: 15, armada: 'Truk Sampah', produk: 'DEXLITE', harga: 24200, rupiah: 363000 },
+            { noBon: '001453', warna: 'KUNING', liter: 15, armada: 'Truk Sampah', produk: 'DEXLITE', harga: 24200, rupiah: 363000 }
+          ]
+        },
+        {
+          id: 'STRUK #002',
+          tanggal: '30/11/2026',
+          waktu: '08:42',
+          nopol: 'DA 9103 PA',
+          armada: 'Pick Up',
+          produk: 'PERTAMAX',
+          hargaPerLiter: 16300,
+          literStruk: 20,
+          totalLiterBon: 20,
+          selisih: 0,
+          totalRupiah: 326000,
+          bons: [
+            { noBon: '001454', warna: 'MERAH', liter: 10, armada: 'Pick Up', produk: 'PERTAMAX', harga: 16300, rupiah: 163000 },
+            { noBon: '001455', warna: 'PUTIH', liter: 10, armada: 'Pick Up', produk: 'PERTAMAX', harga: 16300, rupiah: 163000 }
+          ]
+        }
+      ],
+      activeExcelTab: 'grup'
+    };
+
+    let mediaStream = null;
+
+    // ==================== INITIALIZATION ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadFromLocalStorage();
+      renderMasterChips();
+      updateAllUI();
+      startCamera();
+      await checkServerAiStatus();
+    });
+
+    function loadFromLocalStorage() {
+      try {
+        const saved = localStorage.getItem('kps_kasir_v6');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = { ...state, ...parsed };
+        }
+      } catch (e) {}
+    }
+
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem('kps_kasir_v6', JSON.stringify({
+          prices: state.prices,
+          soundEnabled: state.soundEnabled,
+          clientApiKey: state.clientApiKey,
+          gasUrl: state.gasUrl,
+          activeCart: state.activeCart,
+          lastSeqNumber: state.lastSeqNumber,
+          completedStruks: state.completedStruks
+        }));
+      } catch (e) {}
+    }
+
+    async function checkServerAiStatus() {
+      const badge = document.getElementById('aiStatusBadge');
+      try {
+        const res = await fetch('/api/ocr');
+        if (res.ok) {
+          const data = await res.json();
+          state.serverAiReady = Boolean(data.configured);
+        }
+      } catch (e) {
+        state.serverAiReady = false;
+      }
+      refreshAiBadge();
+    }
+
+    function refreshAiBadge() {
+      const badge = document.getElementById('aiStatusBadge');
+      const hasAi = state.serverAiReady || Boolean(state.clientApiKey);
+      if (hasAi) {
+        badge.textContent = 'AI VISION LIVE';
+        badge.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
+      } else {
+        badge.textContent = 'MODE SIMULASI';
+        badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0';
+      }
+    }
+
+    // ==================== CAMERA & IMAGE COMPRESSION ====================
+    async function startCamera() {
+      const v1 = document.getElementById('cameraVideo');
+      const v2 = document.getElementById('cameraVideoStruk');
+      const fb = document.getElementById('cameraFallback');
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          fb.classList.remove('hidden');
+          return;
+        }
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        v1.srcObject = mediaStream;
+        v2.srcObject = mediaStream;
+        fb.classList.add('hidden');
+      } catch (err) {
+        fb.classList.remove('hidden');
+      }
+    }
+
+    function captureCompressedFrame(videoEl) {
+      const canvas = document.getElementById('captureCanvas');
+      if (!videoEl || videoEl.readyState < 2) return null;
+      const maxW = 900;
+      const ratio = Math.min(1, maxW / (videoEl.videoWidth || 900));
+      canvas.width = Math.round((videoEl.videoWidth || 900) * ratio);
+      canvas.height = Math.round((videoEl.videoHeight || 600) * ratio);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.72); // ~120-200 KB compressed
+    }
+
+    // ==================== POS SOUND EFFECTS (WEB AUDIO API) ====================
+    function playBeep(type = 'ok') {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'ok') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1180, ctx.currentTime);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.09);
+        } else if (type === 'cash') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(980, ctx.currentTime);
+          osc.frequency.setValueAtTime(1480, ctx.currentTime + 0.08);
+          gain.gain.setValueAtTime(0.22, ctx.currentTime);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.22);
+        } else {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(190, ctx.currentTime);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.28);
+          if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+        }
+      } catch (e) {}
+    }
+
+    // ==================== VOUCHER & PLATE NORMALIZATION ====================
+    function normalizeNoBon(raw) {
+      const cleaned = String(raw || '')
+        .toUpperCase()
+        .replace(/O/g, '0')
+        .replace(/[IL]/g, '1')
+        .replace(/S/g, '5')
+        .replace(/B/g, '8')
+        .replace(/\D/g, '');
+      if (!cleaned) return '';
+      return cleaned.slice(-6).padStart(6, '0');
+    }
+
+    function normalizeNopol(raw) {
+      const up = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const m = up.match(/^([A-Z]{1,2})(\d{1,4})([A-Z]{1,3})$/);
+      if (m) return `${m[1]} ${m[2]} ${m[3]}`;
+      return String(raw || '').toUpperCase().trim();
+    }
+
+    function isDuplicateBon(noBon) {
+      if (state.activeCart.some(b => b.noBon === noBon)) return 'Keranjang aktif saat ini';
+      for (const s of state.completedStruks) {
+        if (s.bons.some(b => b.noBon === noBon)) return s.id;
+      }
+      return null;
+    }
+
+    // ==================== STAGE 1: ADD PEMDA VOUCHER ====================
+    async function snapBonPemda() {
+      const video = document.getElementById('cameraVideo');
+      const loader = document.getElementById('ocrLoader');
+      const frame = captureCompressedFrame(video);
+
+      if (!frame) {
+        showToast('Kamera belum siap — gunakan tombol Simulasi / Manual di kiri bawah', 'warn');
+        simulateBonScan(false);
+        return;
+      }
+
+      const hasAi = state.serverAiReady || Boolean(state.clientApiKey);
+      if (!hasAi) {
+        simulateBonScan(false);
+        return;
+      }
+
+      loader.classList.remove('hidden');
+      try {
+        const res = await fetch('/api/ocr', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: frame,
+            mode: 'bon',
+            clientApiKey: state.clientApiKey
+          })
+        });
+        const json = await res.json();
+        loader.classList.add('hidden');
+
+        if (!res.ok || !json.success) {
+          showToast(json.message || 'Gagal membaca AI, beralih ke simulasi', 'warn');
+          simulateBonScan(false);
+          return;
+        }
+
+        const aiData = json.data || {};
+        const noBon = normalizeNoBon(aiData.no_bon);
+        const warna = state.selectedColor !== 'AUTO'
+          ? state.selectedColor
+          : (WARNA_RULES[aiData.warna] ? aiData.warna : 'KUNING');
+
+        if (!noBon) {
+          showToast('No. Bon 6-digit tidak terbaca jelas, silakan ulangi atau ketik manual', 'error');
+          playBeep('error');
+          return;
+        }
+
+        addBonToCart(noBon, warna);
+      } catch (err) {
+        loader.classList.add('hidden');
+        showToast('Koneksi OCR terputus, menggunakan mode cadangan', 'warn');
+        simulateBonScan(false);
+      }
+    }
+
+    function addBonToCart(rawNoBon, warnaInput) {
+      const noBon = normalizeNoBon(rawNoBon);
+      if (!noBon || noBon.length !== 6) {
+        playBeep('error');
+        showToast('Nomor Bon wajib 6 digit angka (contoh: 001456)', 'error');
+        return;
+      }
+
+      const dupLocation = isDuplicateBon(noBon);
+      if (dupLocation) {
+        playBeep('error');
+        const panel = document.getElementById('stage1-panel');
+        panel.classList.remove('animate-shake');
+        void panel.offsetWidth;
+        panel.classList.add('animate-shake');
+        showToast(`DITOLAK! Bon ${noBon} sudah tercatat di ${dupLocation}`, 'error');
+        return;
+      }
+
+      const warna = (warnaInput && WARNA_RULES[warnaInput]) ? warnaInput : 'KUNING';
+      const rule = WARNA_RULES[warna];
+
+      // Check fuel consistency inside active cart (1 Struk = 1 Jenis BBM)
+      if (state.activeCart.length > 0) {
+        const lockedFuel = state.activeCart[0].produk;
+        if (rule.produk !== lockedFuel) {
+          playBeep('error');
+          showToast(`DITOLAK! Sesi ini terkunci untuk ${lockedFuel}, tidak bisa campur ${rule.produk}`, 'error');
+          return;
+        }
+      }
+
+      const harga = state.prices[rule.produk];
+      const rupiah = Math.round(rule.liter * harga);
+
+      state.activeCart.push({
+        noBon,
+        warna,
+        liter: rule.liter,
+        armada: rule.armada,
+        produk: rule.produk,
+        harga,
+        rupiah
+      });
+
+      const numVal = parseInt(noBon, 10);
+      if (!isNaN(numVal)) state.lastSeqNumber = numVal;
+
+      playBeep('ok');
+      showToast(`+ Bon ${noBon} (${warna} • ${rule.liter}L ${rule.produk}) masuk keranjang`, 'ok');
+      saveToLocalStorage();
+      updateAllUI();
+    }
+
+    function simulateBonScan(forceDuplicate) {
+      if (forceDuplicate) {
+        addBonToCart('001451', 'KUNING');
+        return;
+      }
+      const nextNum = String(state.lastSeqNumber + 1).padStart(6, '0');
+      let warna = state.selectedColor;
+      if (warna === 'AUTO') {
+        if (state.activeCart.length > 0) {
+          warna = state.activeCart[0].produk === 'DEXLITE' ? 'KUNING' : (Math.random() > 0.5 ? 'MERAH' : 'PUTIH');
+        } else {
+          warna = 'KUNING';
+        }
+      }
+      addBonToCart(nextNum, warna);
+    }
+
+    function addNextSequentialBon() {
+      const nextNum = String(state.lastSeqNumber + 1).padStart(6, '0');
+      let warna = state.selectedColor;
+      if (warna === 'AUTO') {
+        warna = state.activeCart.length > 0
+          ? (state.activeCart[0].produk === 'DEXLITE' ? 'KUNING' : 'MERAH')
+          : 'KUNING';
+      }
+      addBonToCart(nextNum, warna);
+    }
+
+    function submitManualBon() {
+      const inp = document.getElementById('manualBonInput');
+      const val = inp.value.trim();
+      if (!val) return;
+      const warna = state.selectedColor === 'AUTO'
+        ? (state.activeCart.length > 0 && state.activeCart[0].produk === 'PERTAMAX' ? 'MERAH' : 'KUNING')
+        : state.selectedColor;
+      addBonToCart(val, warna);
+      inp.value = '';
+      document.getElementById('simPopover').classList.add('hidden');
+    }
+
+    function setSelectedColor(c) {
+      state.selectedColor = c;
+      document.querySelectorAll('.color-pill').forEach(el => {
+        el.classList.remove('ring-2', 'ring-white', 'bg-sky-500/20', 'border-sky-400');
+      });
+      const active = document.getElementById(`pill-${c}`);
+      if (active) active.classList.add('ring-2', 'ring-white');
+    }
+
+    function toggleSimMenu() {
+      document.getElementById('simPopover').classList.toggle('hidden');
+    }
+
+    // ==================== STAGE 2: PERTAMINA RECEIPT & PLATE LOCK ====================
+    function toggleStage() {
+      if (state.stage === 1) {
+        goToStage2();
+      } else {
+        state.stage = 1;
+        updateAllUI();
+      }
+    }
+
+    function goToStage2() {
+      if (state.activeCart.length === 0) {
+        playBeep('error');
+        showToast('Keranjang masih kosong! Jepret minimal 1 Bon Pemda dulu', 'error');
+        return;
+      }
+      state.stage = 2;
+      const totalLiter = state.activeCart.reduce((acc, b) => acc + b.liter, 0);
+      document.getElementById('literStrukInput').value = totalLiter;
+
+      // Auto-select matching vehicle type
+      const fuel = state.activeCart[0].produk;
+      const match = MASTER_KENDARAAN.find(k => k.produk === fuel);
+      if (match) selectMasterVehicle(match);
+
+      switchMainTab('kamera');
+      updateAllUI();
+    }
+
+    function renderMasterChips() {
+      const container = document.getElementById('masterNopolChips');
+      container.innerHTML = MASTER_KENDARAAN.map(v => `
+        <button onclick="selectMasterVehicleByDigits('${v.digits}')"
+          class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 active:bg-emerald-600 border border-slate-700 text-[11px] font-mono font-bold text-slate-200">
+          ${v.nopol}
+        </button>
+      `).join('');
+    }
+
+    function selectMasterVehicleByDigits(digits) {
+      const found = MASTER_KENDARAAN.find(v => v.digits === digits);
+      if (found) selectMasterVehicle(found);
+    }
+
+    function selectMasterVehicle(v) {
+      state.selectedNopol = v;
+      document.getElementById('nopol4DigitInput').value = v.digits;
+      document.getElementById('activeNopolDisplay').textContent = `${v.nopol} • ${v.armada}`;
+    }
+
+    function handleNopol4Digit(val) {
+      const digits = val.replace(/\D/g, '').slice(0, 4);
+      document.getElementById('nopol4DigitInput').value = digits;
+      if (digits.length === 4) {
+        const found = MASTER_KENDARAAN.find(v => v.digits === digits);
+        if (found) {
+          selectMasterVehicle(found);
+          playBeep('ok');
+        } else {
+          const armada = state.activeCart[0]?.armada || 'Truk Sampah';
+          const produk = state.activeCart[0]?.produk || 'DEXLITE';
+          state.selectedNopol = { nopol: `DA ${digits} XX`, digits, armada, produk };
+          document.getElementById('activeNopolDisplay').textContent = `DA ${digits} XX • ${armada}`;
+        }
+      }
+    }
+
+    async function snapStrukPertamina() {
+      const video = document.getElementById('cameraVideoStruk');
+      const loader = document.getElementById('strukOcrLoader');
+      const frame = captureCompressedFrame(video);
+      const hasAi = state.serverAiReady || Boolean(state.clientApiKey);
+
+      if (!frame || !hasAi) {
+        finalizeStrukSession(null);
+        return;
+      }
+
+      loader.classList.remove('hidden');
+      try {
+        const res = await fetch('/api/ocr', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: frame,
+            mode: 'struk',
+            clientApiKey: state.clientApiKey
+          })
+        });
+        const json = await res.json();
+        loader.classList.add('hidden');
+
+        if (res.ok && json.success && json.data) {
+          finalizeStrukSession(json.data);
+        } else {
+          showToast(json.message || 'Menggunakan input Nopol & Liter manual', 'warn');
+          finalizeStrukSession(null);
+        }
+      } catch (e) {
+        loader.classList.add('hidden');
+        finalizeStrukSession(null);
+      }
+    }
+
+    async function finalizeStrukSession(aiStrukData) {
+      if (state.activeCart.length === 0) return;
+
+      let finalNopol = state.selectedNopol.nopol;
+      let finalArmada = state.selectedNopol.armada;
+      let literStruk = parseFloat(document.getElementById('literStrukInput').value) || 0;
+      const produk = state.activeCart[0].produk;
+      let hargaPerLiter = state.prices[produk];
+
+      if (aiStrukData) {
+        if (aiStrukData.nopol) {
+          const norm = normalizeNopol(aiStrukData.nopol);
+          if (norm) {
+            finalNopol = norm;
+            const masterMatch = MASTER_KENDARAAN.find(m => m.nopol === norm);
+            if (masterMatch) finalArmada = masterMatch.armada;
+          }
+        }
+        if (aiStrukData.liter && !isNaN(parseFloat(aiStrukData.liter))) {
+          literStruk = parseFloat(aiStrukData.liter);
+        }
+        if (aiStrukData.harga_per_liter && !isNaN(parseInt(aiStrukData.harga_per_liter, 10))) {
+          hargaPerLiter = parseInt(aiStrukData.harga_per_liter, 10);
+          state.prices[produk] = hargaPerLiter;
+        }
+      }
+
+      const nextIdx = state.completedStruks.length + 1;
+      const strukId = `STRUK #${String(nextIdx).padStart(3, '0')}`;
+      const now = new Date();
+      const tanggal = now.toLocaleDateString('id-ID');
+      const waktu = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+      const updatedBons = state.activeCart.map(b => ({
+        ...b,
+        armada: finalArmada,
+        harga: hargaPerLiter,
+        rupiah: Math.round(b.liter * hargaPerLiter)
+      }));
+
+      const totalLiterBon = updatedBons.reduce((s, b) => s + b.liter, 0);
+      const totalRupiah = updatedBons.reduce((s, b) => s + b.rupiah, 0);
+      const selisih = +(literStruk - totalLiterBon).toFixed(2);
+
+      const newStruk = {
+        id: strukId,
+        tanggal,
+        waktu,
+        nopol: finalNopol,
+        armada: finalArmada,
+        produk,
+        hargaPerLiter,
+        literStruk,
+        totalLiterBon,
+        selisih,
+        totalRupiah,
+        bons: updatedBons
+      };
+
+      state.completedStruks.unshift(newStruk);
+      state.activeCart = [];
+      state.stage = 1;
+
+      playBeep('cash');
+      saveToLocalStorage();
+      updateAllUI();
+
+      if (selisih !== 0) {
+        showToast(`${strukId} (${finalNopol}) tersimpan — SELISIH ${selisih > 0 ? '+' : ''}${selisih} L`, 'warn');
+      } else {
+        showToast(`${strukId} • ${finalNopol} (${updatedBons.length} Bon = ${totalLiterBon}L) COCOK!`, 'ok');
+      }
+
+      // Optional Google Apps Script sync
+      if (state.gasUrl) {
+        syncToGoogleSheets(newStruk);
+      }
+    }
+
+    async function syncToGoogleSheets(strukObj) {
+      try {
+        await fetch(state.gasUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ struk: strukObj })
+        });
+      } catch (e) {}
+    }
+
+    // ==================== CART MANAGEMENT ====================
+    function updateCartBonNumber(index, newVal) {
+      const norm = normalizeNoBon(newVal);
+      if (norm && norm.length === 6) {
+        state.activeCart[index].noBon = norm;
+        saveToLocalStorage();
+      }
+      renderCart();
+    }
+
+    function removeCartItem(index) {
+      state.activeCart.splice(index, 1);
+      saveToLocalStorage();
+      updateAllUI();
+    }
+
+    function clearCurrentCart() {
+      state.activeCart = [];
+      state.stage = 1;
+      saveToLocalStorage();
+      updateAllUI();
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cartListContainer');
+      const sub = document.getElementById('cartHeaderSub');
+      sub.textContent = `${state.activeCart.length} lembar bon menunggu Struk Pertamina`;
+
+      if (state.activeCart.length === 0) {
+        container.innerHTML = `
+          <div class="h-44 flex flex-col items-center justify-center text-center border border-dashed border-slate-800 rounded-2xl p-4">
+            <p class="text-xs font-semibold text-slate-400">Belum ada Bon Pemda di sesi ini.</p>
+            <p class="text-[11px] text-slate-500 mt-1">Buka tab Kamera lalu jepret Bon Pemda satu per satu.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = state.activeCart.map((b, idx) => {
+        const badgeCls = WARNA_RULES[b.warna]?.badge || '';
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold text-slate-400">#${idx + 1}</span>
+                <input type="text" inputmode="numeric" maxlength="6" value="${b.noBon}"
+                  onchange="updateCartBonNumber(${idx}, this.value)"
+                  class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono font-bold text-white text-sm" />
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded border ${badgeCls}">${b.warna}</span>
+              </div>
+              <p class="text-xs text-slate-300">
+                ${b.armada} • <strong class="text-emerald-400">${b.liter} L</strong> (${b.produk}) = Rp ${b.rupiah.toLocaleString('id-ID')}
+              </p>
+            </div>
+            <button onclick="removeCartItem(${idx})" class="w-11 h-11 rounded-xl bg-rose-950/60 border border-rose-800/50 text-rose-300 font-bold flex items-center justify-center shrink-0">
+              ✕
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    // ==================== EXCEL REPORT PREVIEW & MULTI-SHEET EXPORT ====================
+    function setExcelTab(tab) {
+      state.activeExcelTab = tab;
+      document.querySelectorAll('.excel-tab').forEach(btn => {
+        btn.classList.remove('bg-slate-800', 'text-emerald-400');
+        btn.classList.add('text-slate-400');
+      });
+      const active = document.getElementById(`xtab-${tab}`);
+      if (active) {
+        active.classList.add('bg-slate-800', 'text-emerald-400');
+        active.classList.remove('text-slate-400');
+      }
+      renderExcelPreview();
+    }
+
+    function renderExcelPreview() {
+      const container = document.getElementById('excelPreviewContainer');
+      const allBons = state.completedStruks.flatMap(s => s.bons.map(b => ({ ...b, strukId: s.id, nopol: s.nopol, tanggal: s.tanggal })));
+      const trukBons = allBons.filter(b => b.armada === 'Truk Sampah');
+      const pickupBons = allBons.filter(b => b.armada === 'Pick Up');
+
+      const totalRupiahAll = state.completedStruks.reduce((s, x) => s + x.totalRupiah, 0);
+      document.getElementById('rekapSummarySub').textContent =
+        `${state.completedStruks.length} Struk • ${allBons.length} Bon • Rp ${totalRupiahAll.toLocaleString('id-ID')}`;
+
+      if (state.activeExcelTab === 'grup') {
+        container.innerHTML = state.completedStruks.map(s => {
+          const statusHtml = s.selisih === 0
+            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">COCOK 0L</span>`
+            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">SELISIH ${s.selisih}L</span>`;
+          return `
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-emerald-400">${s.id} • ${s.nopol}</span>
+                ${statusHtml}
+              </div>
+              <p class="text-[11px] text-slate-300">
+                ${s.armada} (${s.produk}) • ${s.bons.length} Bon = <strong>${s.totalLiterBon} L</strong> (Struk: ${s.literStruk} L)
+              </p>
+              <div class="flex flex-wrap gap-1 pt-0.5">
+                ${s.bons.map(b => `<span class="font-mono text-[10px] bg-slate-950 border border-slate-700 px-1.5 py-0.5 rounded text-slate-200">${b.noBon}</span>`).join('')}
+              </div>
+              <p class="text-xs font-bold text-white pt-0.5">Total: Rp ${s.totalRupiah.toLocaleString('id-ID')}</p>
+            </div>`;
+        }).join('');
+      } else if (state.activeExcelTab === 'truk' || state.activeExcelTab === 'pickup') {
+        const list = state.activeExcelTab === 'truk' ? trukBons : pickupBons;
+        if (list.length === 0) {
+          container.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">Belum ada transaksi kategori ini.</p>`;
+          return;
+        }
+        container.innerHTML = list.map((b, i) => `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+            <div>
+              <span class="font-mono font-bold text-white">${i + 1}. Bon ${b.noBon}</span>
+              <span class="text-slate-400 ml-1.5">(${b.nopol} • ${b.strukId})</span>
+              <p class="text-[11px] text-slate-400">${b.warna} • ${b.liter} L × Rp ${b.harga.toLocaleString('id-ID')}</p>
+            </div>
+            <span class="font-bold text-emerald-400">Rp ${b.rupiah.toLocaleString('id-ID')}</span>
+          </div>
+        `).join('');
+      } else {
+        const trukLiter = trukBons.reduce((s, b) => s + b.liter, 0);
+        const trukRp = trukBons.reduce((s, b) => s + b.rupiah, 0);
+        const puLiter = pickupBons.reduce((s, b) => s + b.liter, 0);
+        const puRp = pickupBons.reduce((s, b) => s + b.rupiah, 0);
+        container.innerHTML = `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2.5 text-xs">
+            <div class="flex justify-between border-b border-slate-800 pb-2">
+              <span class="text-slate-300">Truk Sampah (Dexlite)</span>
+              <span class="font-bold text-amber-300">${trukBons.length} Bon • ${trukLiter} L • Rp ${trukRp.toLocaleString('id-ID')}</span>
+            </div>
+            <div class="flex justify-between border-b border-slate-800 pb-2">
+              <span class="text-slate-300">Pick Up (Pertamax)</span>
+              <span class="font-bold text-sky-300">${pickupBons.length} Bon • ${puLiter} L • Rp ${puRp.toLocaleString('id-ID')}</span>
+            </div>
+            <div class="flex justify-between pt-1 text-sm font-black text-emerald-400">
+              <span>TOTAL KESELURUHAN</span>
+              <span>${trukLiter + puLiter} L • Rp ${(trukRp + puRp).toLocaleString('id-ID')}</span>
+            </div>
+          </div>`;
+      }
+    }
+
+    function exportMultiSheetExcel() {
+      const allBons = state.completedStruks.flatMap(s => s.bons.map(b => ({ ...b, strukId: s.id, nopol: s.nopol, tanggal: s.tanggal })));
+      const trukBons = allBons.filter(b => b.armada === 'Truk Sampah');
+      const pickupBons = allBons.filter(b => b.armada === 'Pick Up');
+
+      const buildArmadaRows = (rows) => {
+        if (rows.length === 0) {
+          return `<Row><Cell><Data ss:Type="String">Belum ada data</Data></Cell></Row>`;
+        }
+        const dataXml = rows.map((r, i) => {
+          const rowNum = i + 2;
+          return `
+            <Row>
+              <Cell><Data ss:Type="Number">${i + 1}</Data></Cell>
+              <Cell><Data ss:Type="String">${r.tanggal}</Data></Cell>
+              <Cell><Data ss:Type="String">${r.strukId}</Data></Cell>
+              <Cell ss:StyleID="sText"><Data ss:Type="String">${r.noBon}</Data></Cell>
+              <Cell><Data ss:Type="String">${r.warna}</Data></Cell>
+              <Cell><Data ss:Type="String">${r.nopol}</Data></Cell>
+              <Cell><Data ss:Type="String">${r.produk}</Data></Cell>
+              <Cell><Data ss:Type="Number">${r.liter}</Data></Cell>
+              <Cell><Data ss:Type="Number">${r.harga}</Data></Cell>
+              <Cell ss:Formula="=ROUND(RC[-2]*RC[-1],0)"><Data ss:Type="Number">${r.rupiah}</Data></Cell>
+            </Row>`;
+        }).join('');
+
+        const lastDataRow = rows.length + 1;
+        const totalRow = `
+          <Row>
+            <Cell ss:MergeAcross="6" ss:StyleID="sHeader"><Data ss:Type="String">TOTAL</Data></Cell>
+            <Cell ss:StyleID="sHeader" ss:Formula="=SUM(R2C:R${lastDataRow}C)"><Data ss:Type="Number">0</Data></Cell>
+            <Cell ss:StyleID="sHeader"><Data ss:Type="String">-</Data></Cell>
+            <Cell ss:StyleID="sHeader" ss:Formula="=SUM(R2C:R${lastDataRow}C)"><Data ss:Type="Number">0</Data></Cell>
+          </Row>`;
+        return dataXml + totalRow;
+      };
+
+      const grupRows = state.completedStruks.map(s => `
+        <Row>
+          <Cell><Data ss:Type="String">${s.id}</Data></Cell>
+          <Cell><Data ss:Type="String">${s.tanggal} ${s.waktu}</Data></Cell>
+          <Cell><Data ss:Type="String">${s.nopol}</Data></Cell>
+          <Cell><Data ss:Type="String">${s.armada}</Data></Cell>
+          <Cell><Data ss:Type="String">${s.produk}</Data></Cell>
+          <Cell><Data ss:Type="Number">${s.bons.length}</Data></Cell>
+          <Cell><Data ss:Type="Number">${s.totalLiterBon}</Data></Cell>
+          <Cell><Data ss:Type="Number">${s.literStruk}</Data></Cell>
+          <Cell><Data ss:Type="Number">${s.selisih}</Data></Cell>
+          <Cell><Data ss:Type="Number">${s.totalRupiah}</Data></Cell>
+          <Cell ss:StyleID="sText"><Data ss:Type="String">${s.bons.map(b => b.noBon).join(', ')}</Data></Cell>
+        </Row>`).join('');
+
+      const xml = `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/></Style>
+  <Style ss:ID="sHeader"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0F172A" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="sText"><NumberFormat ss:Format="@"/></Style>
+ </Styles>
+ <Worksheet ss:Name="Grup_Struk">
+  <Table>
+   <Row>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">ID Struk</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Waktu</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Nopol (Struk)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Armada</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Produk</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Jml Bon</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Liter Bon</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Liter Struk</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Selisih (L)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Total Rupiah</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Daftar No Bon (6-Digit)</Data></Cell>
+   </Row>
+   ${grupRows}
+  </Table>
+ </Worksheet>
+ <Worksheet ss:Name="Truk_Sampah">
+  <Table>
+   <Row>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">No</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Tanggal</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">ID Struk</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">No Bon (6-Digit)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Warna</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Nopol</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Produk</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Volume (L)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Harga/L</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Jumlah (Rp)</Data></Cell>
+   </Row>
+   ${buildArmadaRows(trukBons)}
+  </Table>
+ </Worksheet>
+ <Worksheet ss:Name="Pick_Up">
+  <Table>
+   <Row>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">No</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Tanggal</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">ID Struk</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">No Bon (6-Digit)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Warna</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Nopol</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Produk</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Volume (L)</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Harga/L</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Jumlah (Rp)</Data></Cell>
+   </Row>
+   ${buildArmadaRows(pickupBons)}
+  </Table>
+ </Worksheet>
+ <Worksheet ss:Name="Total_Keseluruhan">
+  <Table>
+   <Row>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Kategori Armada</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Produk BBM</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Total Liter</Data></Cell>
+    <Cell ss:StyleID="sHeader"><Data ss:Type="String">Total Rupiah</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Truk Sampah</Data></Cell>
+    <Cell><Data ss:Type="String">DEXLITE</Data></Cell>
+    <Cell><Data ss:Type="Number">${trukBons.reduce((s, b) => s + b.liter, 0)}</Data></Cell>
+    <Cell><Data ss:Type="Number">${trukBons.reduce((s, b) => s + b.rupiah, 0)}</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Pick Up</Data></Cell>
+    <Cell><Data ss:Type="String">PERTAMAX</Data></Cell>
+    <Cell><Data ss:Type="Number">${pickupBons.reduce((s, b) => s + b.liter, 0)}</Data></Cell>
+    <Cell><Data ss:Type="Number">${pickupBons.reduce((s, b) => s + b.rupiah, 0)}</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:MergeAcross="1" ss:StyleID="sHeader"><Data ss:Type="String">GRAND TOTAL</Data></Cell>
+    <Cell ss:StyleID="sHeader" ss:Formula="=SUM(R2C:R3C)"><Data ss:Type="Number">0</Data></Cell>
+    <Cell ss:StyleID="sHeader" ss:Formula="=SUM(R2C:R3C)"><Data ss:Type="Number">0</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+</Workbook>`;
+
+      const blob = new Blob([xml], { type: 'application/vnd.ms-excel' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Rekap_KPS_Sampah_${new Date().toISOString().slice(0, 10)}.xls`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File Excel 4-Tab berhasil diunduh!', 'ok');
+    }
+
+    // ==================== UI NAVIGATION & SETTINGS ====================
+    function switchMainTab(tab) {
+      ['kamera', 'keranjang', 'rekap'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add('hidden');
+        const nav = document.getElementById(`nav-${t}`);
+        nav.classList.remove('text-amber-400', 'font-bold');
+        nav.classList.add('text-slate-400', 'font-semibold');
+      });
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      const activeNav = document.getElementById(`nav-${tab}`);
+      activeNav.classList.add('text-amber-400', 'font-bold');
+      activeNav.classList.remove('text-slate-400', 'font-semibold');
+
+      if (tab === 'keranjang') renderCart();
+      if (tab === 'rekap') renderExcelPreview();
+    }
+
+    function updateAllUI() {
+      // Top price pill
+      document.getElementById('headerPriceText').textContent =
+        `Dex ${state.prices.DEXLITE.toLocaleString('id-ID')} | Ptx ${state.prices.PERTAMAX.toLocaleString('id-ID')}`;
+
+      // Session info
+      const nextStrukNum = String(state.completedStruks.length + 1).padStart(3, '0');
+      document.getElementById('sessionStrukId').textContent = `STRUK #${nextStrukNum}`;
+
+      const totalLiter = state.activeCart.reduce((s, b) => s + b.liter, 0);
+      const totalRp = state.activeCart.reduce((s, b) => s + b.rupiah, 0);
+      document.getElementById('sessionSummary').textContent =
+        `${state.activeCart.length} Bon • ${totalLiter} Liter • Rp ${totalRp.toLocaleString('id-ID')}`;
+
+      const fuelLock = document.getElementById('sessionFuelLock');
+      if (state.activeCart.length > 0) {
+        const fuel = state.activeCart[0].produk;
+        fuelLock.textContent = `KUNCI: ${fuel}`;
+        fuelLock.className = fuel === 'DEXLITE'
+          ? 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40'
+          : 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40';
+      } else {
+        fuelLock.textContent = 'BELUM KUNCI BBM';
+        fuelLock.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300';
+      }
+
+      document.getElementById('bonStepBadge').textContent = `TAHAP 1: BON PEMDA KE-${state.activeCart.length + 1}`;
+      document.getElementById('nextSeqLabel').textContent = String(state.lastSeqNumber + 1).padStart(6, '0');
+      document.getElementById('badgeCartCount').textContent = state.activeCart.length;
+      document.getElementById('badgeStrukCount').textContent = state.completedStruks.length;
+
+      // Stage toggle
+      const s1 = document.getElementById('stage1-panel');
+      const s2 = document.getElementById('stage2-panel');
+      const btnSwitch = document.getElementById('btnSwitchStage');
+      if (state.stage === 1) {
+        s1.classList.remove('hidden');
+        s2.classList.add('hidden');
+        btnSwitch.textContent = 'Tutup Struk →';
+        btnSwitch.className = 'px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 active:bg-emerald-500 text-white shadow';
+      } else {
+        s1.classList.add('hidden');
+        s2.classList.remove('hidden');
+        btnSwitch.textContent = '← Bon Lagi';
+        btnSwitch.className = 'px-3 py-2 rounded-lg text-xs font-bold bg-amber-500 active:bg-amber-400 text-slate-950 shadow';
+      }
+
+      renderCart();
+      renderExcelPreview();
+      refreshAiBadge();
+    }
+
+    function openSettings() {
+      document.getElementById('inputDexPrice').value = state.prices.DEXLITE;
+      document.getElementById('inputPtxPrice').value = state.prices.PERTAMAX;
+      document.getElementById('inputClientApiKey').value = state.clientApiKey;
+      document.getElementById('inputGasUrl').value = state.gasUrl;
+      document.getElementById('toggleSound').checked = state.soundEnabled;
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function closeSettings() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function saveSettings() {
+      const dex = parseInt(document.getElementById('inputDexPrice').value, 10);
+      const ptx = parseInt(document.getElementById('inputPtxPrice').value, 10);
+      if (dex > 0) state.prices.DEXLITE = dex;
+      if (ptx > 0) state.prices.PERTAMAX = ptx;
+      state.clientApiKey = document.getElementById('inputClientApiKey').value.trim();
+      state.gasUrl = document.getElementById('inputGasUrl').value.trim();
+      state.soundEnabled = document.getElementById('toggleSound').checked;
+
+      // Recalculate active cart prices
+      state.activeCart = state.activeCart.map(b => {
+        const h = state.prices[b.produk];
+        return { ...b, harga: h, rupiah: Math.round(b.liter * h) };
+      });
+
+      saveToLocalStorage();
+      updateAllUI();
+      closeSettings();
+      showToast('Pengaturan berhasil disimpan', 'ok');
+    }
+
+    function resetAllData() {
+      localStorage.removeItem('kps_kasir_v6');
+      location.reload();
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'ok') {
+      const el = document.getElementById('toastBanner');
+      const txt = document.getElementById('toastText');
+      txt.textContent = msg;
+      el.classList.remove('hidden', 'bg-emerald-950', 'border-emerald-500', 'text-emerald-200', 'bg-rose-950', 'border-rose-500', 'text-rose-200', 'bg-amber-950', 'border-amber-500', 'text-amber-200');
+      if (type === 'error') {
+        el.classList.add('bg-rose-950', 'border-rose-500', 'text-rose-200');
+      } else if (type === 'warn') {
+        el.classList.add('bg-amber-950', 'border-amber-500', 'text-amber-200');
+      } else {
+        el.classList.add('bg-emerald-950', 'border-emerald-500', 'text-emerald-200');
+      }
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 3400);
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>

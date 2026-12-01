@@ -1,0 +1,17 @@
+{
+  "name": "Kamera Kasir KPS Sampah SPBU",
+  "short_name": "KPS Kasir",
+  "description": "Aplikasi Kamera Kasir SPBU untuk scan berurutan Bon Pemda dan Struk Pertamina ke Excel",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23059669'/%3E%3Ctext x='96' y='118' font-size='84' font-family='Arial,sans-serif' font-weight='bold' text-anchor='middle' fill='white'%3EKPS%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}
